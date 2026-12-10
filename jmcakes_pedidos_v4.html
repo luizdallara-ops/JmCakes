@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JM Cakes — Controle de Pedidos v5</title>
+<style>
+  :root {
+    --bg: #f8f7f4; --card: #ffffff; --text: #1c1917; --muted: #78716c;
+    --primary: #0f5c4c; --accent: #b45309; --border: #e7e5e4;
+    --input: #ffffff; --danger: #dc2626; --marcia-bg: #f0fdf4; --marcia-border: #bbf7d0;
+  }
+  body.dark {
+    --bg: #121110; --card: #1c1a18; --text: #f5f5f4; --muted: #a8a29e;
+    --primary: #158069; --accent: #f59e0b; --border: #292524;
+    --input: #121110; --danger: #ef4444; --marcia-bg: #13251e; --marcia-border: #1e4234;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding-bottom: 84px; }
+
+  #splash {
+    position: fixed; inset: 0; background: #140c08; color: #f5d08a;
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 9999; transition: opacity 0.4s ease; text-align: center; padding: 24px;
+  }
+  #splash.hide { opacity: 0; pointer-events: none; }
+  .jm-logo {
+    width: 108px; height: 108px; border-radius: 26px;
+    background: radial-gradient(circle at top, #2c1810, #0d0705);
+    border: 2px solid #d4af37; box-shadow: 0 12px 32px rgba(212,175,55,0.28);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .jm-logo .cup { font-size: 1.4rem; line-height: 1; margin-bottom: 2px; }
+  .jm-logo .letters { font-family: Georgia, serif; font-size: 2.2rem; font-weight: 700; color: #f3d285; line-height: 1; }
+  .jm-logo .sub { font-size: 0.6rem; letter-spacing: 3px; color: #e7c678; margin-top: 4px; }
+  .splash-tagline { font-family: Georgia, serif; font-style: italic; font-size: 0.92rem; color: #e7c678; margin-top: 14px; }
+  .bar { width: 160px; height: 5px; background: #291d16; border-radius: 99px; margin-top: 16px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #b45309, #f3d285); animation: load 1s ease forwards; }
+  @keyframes load { from { width: 0; } to { width: 100%; } }
+
+  #authScreen {
+    position: fixed; inset: 0; background: var(--bg); z-index: 8000;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px;
+  }
+  #authScreen.hide { display: none; }
+  .auth-box { width: 100%; max-width: 380px; background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 22px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+
+  header { padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); background: var(--card); position: sticky; top: 0; z-index: 50; }
+  .brand h1 { font-family: Georgia, serif; font-size: 1.2rem; }
+  .brand span { font-size: 0.68rem; color: var(--muted); letter-spacing: 1.5px; font-weight: 700; display: block; }
+  .icon-btn { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 8px 11px; border-radius: 10px; font-size: 0.95rem; cursor: pointer; position: relative; }
+  .cloud-dot { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; position: absolute; top: 5px; right: 5px; }
+  .cloud-dot.err { background: #dc2626; }
+
+  .pad { padding: 16px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .painel-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; margin-bottom: 14px; }
+  .semana-selectors { display: flex; gap: 6px; align-items: center; }
+  .semana-selectors select { width: auto; margin-bottom: 0; padding: 7px 9px; font-size: 0.78rem; font-weight: 600; border-radius: 10px; background: var(--card); }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .kpi-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.8px; color: var(--muted); text-transform: uppercase; }
+  .kpi-val { font-family: Georgia, serif; font-size: 1.85rem; font-weight: 700; margin: 6px 0 4px; }
+  .kpi-sub { font-size: 0.8rem; color: var(--muted); }
+  .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .kpi-grid .card { margin-bottom: 0; }
+
+  .marcia-card { background: var(--marcia-bg); border: 1px solid var(--marcia-border); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+  .marcia-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .marcia-avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.05rem; flex-shrink: 0; }
+  .marcia-title { font-weight: 700; font-size: 0.94rem; color: var(--primary); }
+  .marcia-sub { font-size: 0.74rem; color: var(--muted); }
+  .marcia-body { font-size: 0.85rem; line-height: 1.48; color: var(--text); }
+  .marcia-list { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--marcia-border); font-size: 0.81rem; }
+
+  .chat-box { display: flex; flex-direction: column; gap: 10px; max-height: 290px; overflow-y: auto; padding: 4px 2px 10px; }
+  .msg-bubble { padding: 11px 14px; border-radius: 14px; font-size: 0.86rem; line-height: 1.45; max-width: 88%; }
+  .msg-ia { background: var(--marcia-bg); border: 1px solid var(--marcia-border); color: var(--text); align-self: flex-start; }
+  .msg-user { background: var(--primary); color: #fff; align-self: flex-end; }
+  .chat-input-row { display: flex; gap: 8px; margin-top: 8px; }
+  .chat-input-row input { margin-bottom: 0; flex: 1; }
+  .quick-prompts { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-top: 6px; }
+  .qp-btn { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 6px 11px; border-radius: 99px; font-size: 0.76rem; white-space: nowrap; cursor: pointer; }
+
+  .btn-main { background: var(--primary); color: #fff; border: none; padding: 13px 16px; border-radius: 12px; font-weight: 700; font-size: 0.95rem; cursor: pointer; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn-sec { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 10px 14px; border-radius: 10px; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+
+  label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 5px; }
+  input, select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--input); color: var(--text); font-size: 0.95rem; margin-bottom: 12px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .item-box { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 0.82rem; font-weight: 700; color: var(--muted); }
+
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 0.74rem; font-weight: 700; }
+  .b-novo { background: #dbeafe; color: #1d4ed8; }
+  .b-prod { background: #fef3c7; color: #b45309; }
+  .b-pronto { background: #e0e7ff; color: #4338ca; }
+  .b-entregue { background: #dcfce7; color: #15803d; }
+  .b-cancel { background: #fee2e2; color: #b91c1c; }
+  .b-pago { background: #dcfce7; color: #15803d; }
+  .b-receber { background: #fee2e2; color: #b91c1c; }
+
+  .order-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 10px; cursor: pointer; }
+  .order-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .order-name { font-weight: 700; font-size: 1rem; }
+  .order-items { font-size: 0.84rem; color: var(--muted); margin: 5px 0 10px; }
+  .order-foot { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 0.78rem; color: var(--muted); }
+
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px; }
+  .chip { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 6px 12px; border-radius: 20px; font-size: 0.8rem; white-space: nowrap; cursor: pointer; }
+  .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 700; }
+
+  .overlay-modal { position: fixed; inset: 0; background: var(--bg); z-index: 400; overflow-y: auto; padding: 16px; display: none; }
+  .overlay-modal.open { display: block; }
+  .status-grid { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .st-btn { padding: 8px 12px; border-radius: 20px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+  .st-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--border); display: flex; justify-content: space-around; padding: 8px 2px; z-index: 100; }
+  .nav-item { background: none; border: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 0.68rem; cursor: pointer; flex: 1; }
+  .nav-item.active { color: var(--primary); font-weight: 700; }
+  .nav-item span { font-size: 1.2rem; }
+</style>
+</head>
+<body>
+
+<div id="splash">
+  <div class="jm-logo">
+    <div class="cup">🧁</div>
+    <div class="letters">JM</div>
+    <div class="sub">CAKES</div>
+  </div>
+  <div class="splash-tagline">Doces momentos em cada sabor!</div>
+  <div class="bar"><div class="bar-fill"></div></div>
+</div>
+
+<div id="authScreen">
+  <div class="auth-box">
+    <div style="text-align:center;margin-bottom:16px;">
+      <div style="font-size:2rem;">🧁</div>
+  <h2>Acesso JM Cakes</h2>
+  <p id="authSub">Verificando cadastro na nuvem...</p>
+</div>
+<label>Usuário</label>
+<input type="text" id="authUser" placeholder="Digite seu usuário">
+<label>Senha</label>
+<input type="password" id="authPass" placeholder="Digite sua senha">
+<button id="authBtn" style="width:100%;margin-top:14px;">Entrar</button>
+</div>
+</div>
+
+
+JM Cakes
+CONTROLE DE PEDIDOS
+
+
+☁️
+📤
+🌙
+
+Painel
+
+
+
+Mês Inteiro
+Sem 1 (1-7)
+Sem 2 (8-14)
+Sem 3 (15-21)
+Sem 4 (22-31)
+
+
+Pedidos em aberto
+0
+No período
+
+
+Entregas de hoje
+0
+Pedidos para hoje
+
+A receber
+R$ 0,00
+0 pendente(s)
+
+
+Recebido
+R$ 0,00
+no mês inteiro
+
+📲 Enviar Resumo no WhatsApp
+Pedidos do período
+Ver todos
+
+Novo pedido
+Escolha o sabor, opção e ajuste o valor se desejar.
+Cliente e entrega
+Nome do cliente *
+WhatsApp
+Data de entrega *
+Observações
+Itens do pedido
++ Adicionar
+
+
+
+TOTAL DO PEDIDO
+R$ 0,00
+
+Registrar pedido
+Pedidos
+
+
+Todos
+A receber
+Novo
+Em produção
+Pronto
+Entregue
+
+IA Márcia
+Assistente inteligente JM Cakes
+Mês Inteiro
+Sem 1
+Sem 2
+Sem 3
+Sem 4
+
+
+✨
+
+Resumo Automático
+Mês Inteiro
+
+
+Analisando pedidos...
+
+PERGUNTE À MÁRCIA:
+
+Olá! Sou a Márcia. Pergunte sobre os pedidos do mês ou semana, quem falta pagar ou sabores mais pedidos!
+
+
+📊 Resumo
+⏳ Quem falta pagar?
+✅ Quem já pagou?
+🍰 Sabores
+
+
+
+Enviar
+
+Tabela de Valores
+Toque em Editar para alterar ou cadastre um novo sabor.
++ Cadastrar Novo Sabor
+Nome do sabor
+Pedaço (R$)
+Forma Pequena (R$)
+Salvar Sabor na Tabela
+← Voltar
+Excluir
+
+
+
+
+Itens
+
+
+Recebido: 
+Falta receber: 
+
+
+
+Pagamento
+Dar baixa total
+Sinal / Parcial
+
+
+
+Andamento
+
+Novo
+Em produção
+Pronto
+Entregue
+Cancelado
+
+
+📲 Enviar Comprovante no WhatsApp
+← Voltar
+● Nuvem Ativa
+
+
+☁️ Nuvem Conectada
+Sincronização automática a cada 10 segundos já está ativa neste APK.
+Código da Loja
+Sincronizar Agora
+Redefinir Senha
+
+
+🏠Painel
+➕Novo
+📋Pedidos
+✨IA Márcia
+🍰Valores
+<script>
+  const FIREBASE_BASE = 'https://firebaseio.com';
+  const LS_ORDERS = 'jmcakes_orders_v5';
+  const LS_PRICES = 'jmcakes_prices_v5';
+  const LS_SYNC = 'jmcakes_sync_v5';
+  const LS_AUTH_OK = 'jmcakes_logged_v5';
+
+  const DEFAULT_PRICES = {
+    'Bolo de Morango com Ninho': { 'Pedaço': 14, 'Forma Pequena': 48 },
+    'Bolo de Brigadeiro': { 'Pedaço': 13, 'Forma Pequena': 45 },
+    'Bolo de Cenoura com Brigadeiro': { 'Pedaço': 10, 'Forma Pequena': 32 },
+    'Bolo de Prestígio': { 'Pedaço': 13, 'Forma Pequena': 44 },
+    'Bolo de Ninho com Nutella': { 'Pedaço': 15, 'Forma Pequena': 52 },
+    'Bolo de Chocolate Trufado': { 'Pedaço': 14, 'Forma Pequena': 48 },
+    'Bolo de Abacaxi com Coco': { 'Pedaço': 12, 'Forma Pequena': 40 },
+    'Bolo de Maracujá': { 'Pedaço': 11, 'Forma Pequena': 36 }
+  };
+
+  let orders = JSON.parse(localStorage.getItem(LS_ORDERS) || '[]');
+  let priceTable = JSON.parse(localStorage.getItem(LS_PRICES) || 'null') || JSON.parse(JSON.stringify(DEFAULT_PRICES));
+  let syncCfg = JSON.parse(localStorage.getItem(LS_SYNC) || '{"store":"jmcakes_oficial"}');
+  let activeFilter = 'Todos';
+  let currentId = null;
+  let draftItems = [];
+  let cloudAuth = null;
+
+  const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const todayISO = () => new Date().toISOString().split('T')[0];
+  const fmtDate = iso => iso ? iso.split('-').reverse().join('/') : '';
+
+  setTimeout(() => document.getElementById('splash').classList.add('hide'), 1000);
+  if (localStorage.getItem('jmcakes_theme') === 'dark') document.body.classList.add('dark');
+
+  function toggleTheme() {
+    document.body.classList.toggle('dark');
+    localStorage.setItem('jmcakes_theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+  }
+
+  function getStoreUrl() {
+    const code = (syncCfg.store || 'jmcakes_oficial').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+    return `${FIREBASE_BASE}/stores/${code}.json`;
+  }
+
+  function getAuthUrl() {
+    const code = (syncCfg.store || 'jmcakes_oficial').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+    return `${FIREBASE_BASE}/stores/${code}_auth.json`;
+  }
+
+  async function initAuth() {
+    document.getElementById('storeCodeInput').value = syncCfg.store || 'jmcakes_oficial';
+    if (sessionStorage.getItem(LS_AUTH_OK) === '1') {
+      document.getElementById('authScreen').classList.add('hide');
+      startAutoSync();
+      return;
+    }
+    try {
+      const res = await fetch(getAuthUrl());
+      cloudAuth = await res.json();
+    } catch (e) {
+      cloudAuth = JSON.parse(localStorage.getItem('jmcakes_local_auth') || 'null');
+    }
+
+    if (!cloudAuth || !cloudAuth.user) {
+      document.getElementById('authTitle').textContent = 'Criar Acesso JM Cakes';
+      document.getElementById('authSub').textContent = 'Primeiro acesso: crie o usuário e senha compartilhados.';
+      document.getElementById('authBtn').textContent = 'Criar Acesso e Entrar';
+    } else {
+      document.getElementById('authTitle').textContent = 'Acesso JM Cakes';
+      document.getElementById('authSub').textContent = 'Digite o usuário e senha da loja para entrar.';
+      document.getElementById('authBtn').textContent = 'Entrar';
+    }
+  }
+
+  async function handleAuth() {
+    const u = document.getElementById('authUser').value.trim();
+    const p = document.getElementById('authPass').value.trim();
+    if (!u || !p) return alert('Preencha usuário e senha.');
+
+    if (!cloudAuth || !cloudAuth.user) {
+      const creds = { user: u, pass: p };
+      localStorage.setItem('jmcakes_local_auth', JSON.stringify(creds));
+      try {
+        await fetch(getAuthUrl(), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(creds) });
+      } catch (e) {}
+      sessionStorage.setItem(LS_AUTH_OK, '1');
+      document.getElementById('authScreen').classList.add('hide');
+      startAutoSync();
+    } else {
+      if (u.toLowerCase() === cloudAuth.user.toLowerCase() && p === cloudAuth.pass) {
+        sessionStorage.setItem(LS_AUTH_OK, '1');
+        document.getElementById('authScreen').classList.add('hide');
+        startAutoSync();
+      } else {
+        alert('Usuário ou senha incorretos.');
+      }
+    }
+  }
+
+  async function resetAuth() {
+    if (!confirm('Deseja apagar a senha atual e criar uma nova?')) return;
+    localStorage.removeItem('jmcakes_local_auth');
+    sessionStorage.removeItem(LS_AUTH_OK);
+    try { await fetch(getAuthUrl(), { method: 'DELETE' }); } catch (e) {}
+    cloudAuth = null;
+    closeSyncModal();
+    document.getElementById('authUser').value = '';
+    document.getElementById('authPass').value = '';
+    document.getElementById('authScreen').classList.remove('hide');
+    initAuth();
+  }
+
+  function startAutoSync() {
+    syncNow(true);
+    setInterval(() => syncNow(true), 10000);
+  }
+
+  async function pushToCloud() {
+    try {
+      const res = await fetch(getStoreUrl(), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orders, priceTable, updatedAt: Date.now() })
+      });
+      if (res.ok) setCloudStatus(true, 'Sincronizado');
+    } catch (e) {
+      setCloudStatus(false, 'Offline');
+    }
+  }
+
+  async function syncNow(silent = false) {
+    syncCfg.store = document.getElementById('storeCodeInput').value.trim() || 'jmcakes_oficial';
+    localStorage.setItem(LS_SYNC, JSON.stringify(syncCfg));
+    try {
+      const res = await fetch(getStoreUrl());
+      const remote = await res.json();
+      if (remote && Array.isArray(remote.orders)) {
+        const map = new Map();
+        orders.forEach(o => map.set(o.id, o));
+        remote.orders.forEach(ro => {
+          const lo = map.get(ro.id);
+          if (!lo || (ro.updatedAt || 0) >= (lo.updatedAt || 0)) map.set(ro.id, ro);
+        });
+        orders = Array.from(map.values());
+        localStorage.setItem(LS_ORDERS, JSON.stringify(orders));
+      }
+      if (remote && remote.priceTable) {
+        priceTable = remote.priceTable;
+        localStorage.setItem(LS_PRICES, JSON.stringify(priceTable));
+      }
+      await pushToCloud();
+      renderAll();
+      if (!silent) alert('Sincronizado com sucesso!');
+    } catch (e) {
+      setCloudStatus(false, 'Erro de conexão');
+      if (!silent) alert('Sem internet no momento.');
+    }
+  }
+
+  function setCloudStatus(ok, txt) {
+    const dot = document.getElementById('cloudDot');
+    const st = document.getElementById('syncStatusText');
+    if (ok) {
+      dot.classList.remove('err');
+      st.textContent = '● ' + txt;
+      st.style.color = '#16a34a';
+    } else {
+      dot.classList.add('err');
+      st.textContent = '● ' + txt;
+      st.style.color = '#dc2626';
+    }
+  }
+
+  function saveOrders() {
+    localStorage.setItem(LS_ORDERS, JSON.stringify(orders));
+    pushToCloud();
+  }
+
+  function savePrices() {
+    localStorage.setItem(LS_PRICES, JSON.stringify(priceTable));
+    pushToCloud();
+  }
+
+  function openSyncModal() { document.getElementById('syncModal').classList.add('open'); }
+  function closeSyncModal() { document.getElementById('syncModal').classList.remove('open'); }
+
+  function go(tab, btn) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+    document.getElementById('view-' + tab).classList.add('active');
+    if (btn) btn.classList.add('active');
+    renderAll();
+  }
+
+  function initPeriodSelectors() {
+    const months = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+    const now = new Date();
+    const curVal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    ['dashMes', 'iaMes'].forEach(id => {
+      const sel = document.getElementById(id);
+      sel.innerHTML = '';
+      for (let i = -3; i <= 3; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+        const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = `${months[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`;
+        if (val === curVal) opt.selected = true;
+        sel.appendChild(opt);
+      }
+    });
+  }
+
+  function getFilteredPeriodOrders(mesId, semId) {
+    const mes = document.getElementById(mesId).value;
+    const sem = document.getElementById(semId).value;
+    return orders.filter(o => {
+      if (!o.date || !o.date.startsWith(mes)) return false;
+      const day = parseInt(o.date.split('-')[2], 10);
+      if (sem === '1') return day >= 1 && day <= 7;
+      if (sem === '2') return day >= 8 && day <= 14;
+      if (sem === '3') return day >= 15 && day <= 21;
+      if (sem === '4') return day >= 22 && day <= 31;
+      return true;
+    });
+  }
+
+  function statusBadge(s) {
+    const m = { 'Novo': 'b-novo', 'Em produção': 'b-prod', 'Pronto': 'b-pronto', 'Entregue': 'b-entregue', 'Cancelado': 'b-cancel' };
+    return `<span class="badge ${m[s] || 'b-novo'}">${s}</span>`;
+  }
+
+  function payBadge(o) {
+    const falta = Math.max(0, o.total - o.paid);
+    return falta <= 0 ? `<span class="badge b-pago">Pago</span>` : `<span class="badge b-receber">Falta ${brl(falta)}</span>`;
+  }
+
+  function orderCardHTML(o) {
+    const itemsTxt = o.items.map(i => `${i.qty}x ${i.flavor} (${i.option})`).join(' • ');
+    return `<div class="order-card" onclick="openModal('${o.id}')">
+      <div class="order-top"><div class="order-name">${o.client}</div><div style="font-weight:700;color:var(--primary)">${brl(o.total)}</div></div>
+      <div class="order-items">${itemsTxt}</div>
+      <div class="order-foot"><span>📅 ${fmtDate(o.date)}</span>${statusBadge(o.status)}${payBadge(o)}</div>
+    </div>`;
+  }
+
+  function renderDashboard() {
+    const periodOrders = getFilteredPeriodOrders('dashMes', 'dashSemana');
+const ativos = periodOrders.filter(o => o.status !== 'Cancelado');
+const abertos = ativos.filter(o => o.status !== 'Entregue');
+const hoje = ativos.filter(o => o.date === todayISO());
+const pend = ativos.filter(o => (o.total - o.paid) > 0);
+const aReceber = pend.reduce((s, o) => s + (o.total - o.paid), 0);
+const recebido = ativos.reduce((s, o) => s + Number(o.paid || 0), 0);
+document.getElementById('kpiAbertos').textContent = abertos.length;
+document.getElementById('kpiHoje').textContent = hoje.length;
+document.getElementById('kpiReceber').textContent = brl(aReceber);
+document.getElementById('kpiReceberSub').textContent = ${pend.length} pendente(s);
+document.getElementById('kpiRecebido').textContent = brl(recebido);
+const list = document.getElementById('dashLista');
+list.innerHTML = ativos.length
+? ativos.sort((a, b) => a.date.localeCompare(b.date)).map(orderCardHTML).join('')
+: 'Nenhum pedido neste período.';
+}
+function enviarResumoWhatsApp() {
+const mesSel = document.getElementById('dashMes');
+const semSel = document.getElementById('dashSemana');
+const titulo = ${mesSel.options[mesSel.selectedIndex].text} (${semSel.options[semSel.selectedIndex].text});
+const ativos = getFilteredPeriodOrders('dashMes', 'dashSemana').filter(o => o.status !== 'Cancelado');
+const total = ativos.reduce((s, o) => s + o.total, 0);
+const recebido = ativos.reduce((s, o) => s + o.paid, 0);
+const receber = Math.max(0, total - recebido);
+let msg = 🧁 *JM Cakes — Resumo ${titulo}*\n\n;
+msg += 📦 *Pedidos:* ${ativos.length}\n;
+msg += 💰 *Total:* ${brl(total)}\n;
+msg += ✅ *Recebido:* ${brl(recebido)}\n;
+msg += ⏳ *A receber:* ${brl(receber)}\n\n;
+ativos.forEach(o => {
+const f = Math.max(0, o.total - o.paid);
+msg += • *${o.client}* (${fmtDate(o.date)}) — ${brl(o.total)} (${f <= 0 ? 'Pago' : 'Falta ' + brl(f)})\n;
+});
+window.open('wa.me' + encodeURIComponent(msg), '_blank');
+}
+function renderIAMarcia() {
+const mesSel = document.getElementById('iaMes');
+const semSel = document.getElementById('iaSemana');
+const titulo = ${mesSel.options[mesSel.selectedIndex].text} • ${semSel.options[semSel.selectedIndex].text};
+document.getElementById('marciaPeriodoLabel').textContent = titulo;
+const ativos = getFilteredPeriodOrders('iaMes', 'iaSemana').filter(o => o.status !== 'Cancelado');
+if (!ativos.length) {
+document.getElementById('marciaResumo').innerHTML = Nenhum pedido registrado em <b>${titulo}</b>.;
+return;
+}
+const total = ativos.reduce((s, o) => s + o.total, 0);
+const recebido = ativos.reduce((s, o) => s + o.paid, 0);
+const pendentes = ativos.filter(o => (o.total - o.paid) > 0);
+const aReceber = pendentes.reduce((s, o) => s + (o.total - o.paid), 0);
+let html = Em <b>${titulo}</b> temos <b>${ativos.length} pedido(s)</b> somando <b>${brl(total)}</b>.<br>;
+html += ✅ Recebido: <b>${brl(recebido)}</b> | ⏳ Falta receber: <b>${brl(aReceber)}</b>.;
+if (pendentes.length) {
+html += <div class="marcia-list"><b>Falta pagar:</b><br> + pendentes.map(p => • ${p.client}: <b>${brl(p.total - p.paid)}</b>).join('
+') + </div>;
+}
+document.getElementById('marciaResumo').innerHTML = html;
+}
+function askMarcia(preset) {
+const inp = document.getElementById('iaInput');
+const q = (preset || inp.value).trim();
+if (!q) return;
+inp.value = '';
+const box = document.getElementById('chatBox');
+box.innerHTML += <div class="msg-bubble msg-user">${q}</div>;
+const mesSel = document.getElementById('iaMes');
+const semSel = document.getElementById('iaSemana');
+const titulo = ${mesSel.options[mesSel.selectedIndex].text} (${semSel.options[semSel.selectedIndex].text});
+const ativos = getFilteredPeriodOrders('iaMes', 'iaSemana').filter(o => o.status !== 'Cancelado');
+const ql = q.toLowerCase();
+let resp = '';
+if (!ativos.length) {
+resp = Não encontrei pedidos em <b>${titulo}</b>.;
+} else if (ql.includes('falta') || ql.includes('deve') || ql.includes('pendente')) {
+const pend = ativos.filter(o => (o.total - o.paid) > 0);
+resp = pend.length
+? Em <b>${titulo}</b> falta receber de:<br><br> + pend.map(p => • <b>${p.client}</b>: ${brl(p.total - p.paid)}).join('
+')
+: Todos os pedidos de <b>${titulo}</b> já foram pagos! 🎉;
+} else if (ql.includes('pagou') || ql.includes('recebido')) {
+const pagos = ativos.filter(o => o.paid > 0);
+resp = pagos.length
+? Pagamentos em <b>${titulo}</b>:<br><br> + pagos.map(p => • <b>${p.client}</b>: ${brl(p.paid)}).join('
+')
+: Nenhum pagamento registrado em <b>${titulo}</b>.;
+} else if (ql.includes('sabor')) {
+const contagem = {};
+ativos.forEach(o => o.items.forEach(i => contagem[i.flavor] = (contagem[i.flavor] || 0) + Number(i.qty || 1)));
+resp = Sabores em <b>${titulo}</b>:<br><br> + Object.entries(contagem).sort((a, b) => b[1] - a[1]).map(([s, q]) => • <b>${s}</b>: ${q} un.).join('
+');
+} else {
+const total = ativos.reduce((s, o) => s + o.total, 0);
+const rec = ativos.reduce((s, o) => s + o.paid, 0);
+resp = Resumo de <b>${titulo}</b>:<br>• Pedidos: <b>${ativos.length}</b><br>• Total: <b>${brl(total)}</b><br>• Recebido: <b>${brl(rec)}</b><br>• Falta: <b>${brl(total - rec)}</b>;
+}
+box.innerHTML += <div class="msg-bubble msg-ia">${resp}</div>;
+box.scrollTop = box.scrollHeight;
+}
+function initDraft() {
+document.getElementById('inDate').value = todayISO();
+const sabores = Object.keys(priceTable);
+const prim = sabores[0] || 'Bolo';
+draftItems = [{ flavor: prim, option: 'Pedaço', qty: 1, price: priceTable[prim]?.['Pedaço'] || 14 }];
+renderDraft();
+}
+function addItemRow() {
+const sabores = Object.keys(priceTable);
+const prim = sabores[0] || 'Bolo';
+draftItems.push({ flavor: prim, option: 'Pedaço', qty: 1, price: priceTable[prim]?.['Pedaço'] || 14 });
+renderDraft();
+}
+function removeItemRow(idx) {
+if (draftItems.length === 1) return;
+draftItems.splice(idx, 1);
+renderDraft();
+}
+function updateItem(idx, field, val) {
+const it = draftItems[idx];
+if (field === 'flavor') {
+it.flavor = val;
+it.price = priceTable[val]?.[it.option] ?? it.price;
+} else if (field === 'option') {
+it.option = val;
+it.price = priceTable[it.flavor]?.[val] ?? it.price;
+} else if (field === 'qty') {
+it.qty = Math.max(1, parseInt(val || 1, 10));
+} else if (field === 'price') {
+it.price = Math.max(0, parseFloat(val || 0));
+}
+renderDraft();
+}
+function renderDraft() {
+const sabores = Object.keys(priceTable);
+const box = document.getElementById('itemsContainer');
+box.innerHTML = draftItems.map((it, idx) => <div class="item-box"> <div class="item-head"><span>Item ${idx + 1}</span>${draftItems.length > 1 ?Remover` : ''}
+Sabor
+${sabores.map(s => <option value="${s}" ${s === it.flavor ? 'selected' : ''}>${s}</option>).join('')}
+
+Opção<option value="Pedaço" ${it.option === 'Pedaço' ? 'selected' : ''}>Pedaço<option value="Forma Pequena" ${it.option === 'Forma Pequena' ? 'selected' : ''}>Forma Pequena
+Qtd
+Valor unitário (R$)
+`).join('');
+const total = draftItems.reduce((s, i) => s + (i.qty * i.price), 0);
+document.getElementById('draftTotal').textContent = brl(total);
+}
+function createOrder(e) {
+e.preventDefault();
+const client = document.getElementById('inName').value.trim();
+const date = document.getElementById('inDate').value;
+if (!client || !date) return;
+const total = draftItems.reduce((s, i) => s + (i.qty * i.price), 0);
+orders.push({
+id: Date.now().toString(36),
+updatedAt: Date.now(),
+client,
+phone: document.getElementById('inPhone').value.trim(),
+date,
+notes: document.getElementById('inNotes').value.trim(),
+items: JSON.parse(JSON.stringify(draftItems)),
+total,
+paid: 0,
+status: 'Novo'
+});
+saveOrders();
+document.getElementById('inName').value = '';
+document.getElementById('inPhone').value = '';
+document.getElementById('inNotes').value = '';
+initDraft();
+go('painel', document.querySelector('.nav-item'));
+}
+function setFilter(f, el) {
+activeFilter = f;
+document.querySelectorAll('#filterChips .chip').forEach(c => c.classList.remove('active'));
+el.classList.add('active');
+renderOrdersList();
+}
+function renderOrdersList() {
+let list = [...orders].sort((a, b) => a.date.localeCompare(b.date));
+if (activeFilter === 'A receber') list = list.filter(o => (o.total - o.paid) > 0 && o.status !== 'Cancelado');
+else if (activeFilter !== 'Todos') list = list.filter(o => o.status === activeFilter);
+document.getElementById('ordersList').innerHTML = list.length
+? list.map(orderCardHTML).join('')
+: 'Nenhum pedido neste filtro.';
+}
+function openModal(id) {
+currentId = id;
+const o = orders.find(x => x.id === id);
+if (!o) return;
+document.getElementById('mClient').textContent = o.client;
+document.getElementById('mMeta').textContent = ${o.phone || 'Sem telefone'} • Entrega: ${fmtDate(o.date)};
+document.getElementById('mNotes').textContent = o.notes ? Obs: ${o.notes} : '';
+document.getElementById('mItems').innerHTML = o.items.map(i => <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:0.88rem"><span>${i.qty}x ${i.flavor} (${i.option})</span><b>${brl(i.qty * i.price)}</b></div>).join('');
+document.getElementById('mPaid').textContent = brl(o.paid);
+document.getElementById('mDue').textContent = brl(Math.max(0, o.total - o.paid));
+document.querySelectorAll('.st-btn').forEach(b => b.classList.toggle('active', b.textContent === o.status));
+document.getElementById('orderModal').classList.add('open');
+}
+function closeModal() {
+document.getElementById('orderModal').classList.remove('open');
+renderAll();
+}
+function setStatus(st) {
+const o = orders.find(x => x.id === currentId);
+if (!o) return;
+o.status = st;
+o.updatedAt = Date.now();
+saveOrders();
+openModal(currentId);
+}
+function markPaidFull() {
+const o = orders.find(x => x.id === currentId);
+if (!o) return;
+o.paid = o.total;
+o.updatedAt = Date.now();
+saveOrders();
+openModal(currentId);
+}
+function promptPartial() {
+const o = orders.find(x => x.id === currentId);
+if (!o) return;
+const v = prompt(Total: ${brl(o.total)}. Digite o valor já pago:, o.paid);
+if (v === null) return;
+o.paid = Math.min(o.total, Math.max(0, parseFloat(v.replace(',', '.')) || 0));
+o.updatedAt = Date.now();
+saveOrders();
+openModal(currentId);
+}
+function deleteOrder() {
+if (!confirm('Excluir este pedido?')) return;
+orders = orders.filter(x => x.id !== currentId);
+saveOrders();
+closeModal();
+}
+function shareReceipt() {
+const o = orders.find(x => x.id === currentId);
+if (!o) return;
+const itens = o.items.map(i => • ${i.qty}x ${i.flavor} (${i.option}): ${brl(i.qty * i.price)}).join('\n');
+const falta = Math.max(0, o.total - o.paid);
+const msg = 🧁 *JM Cakes — Resumo do Pedido*\n\n*Cliente:* ${o.client}\n*Entrega:* ${fmtDate(o.date)}\n\n*Itens:*\n${itens}\n\n*Total:* ${brl(o.total)}\n*Pago:* ${brl(o.paid)}\n*Falta pagar:* ${brl(falta)}\n*Status:* ${o.status};
+const phone = (o.phone || '').replace(/\D/g, '');
+const url = phone ? https://wa.me{phone}?text=${encodeURIComponent(msg)} : https://wa.me{encodeURIComponent(msg)};
+window.open(url, '_blank');
+}
+function addNewFlavor() {
+const nome = document.getElementById('newFlavorName').value.trim();
+const ped = parseFloat(document.getElementById('newFlavorPedaco').value);
+const frm = parseFloat(document.getElementById('newFlavorForma').value);
+if (!nome || isNaN(ped) || isNaN(frm)) return alert('Preencha nome e valores.');
+priceTable[nome] = { 'Pedaço': ped, 'Forma Pequena': frm };
+savePrices();
+document.getElementById('newFlavorName').value = '';
+document.getElementById('newFlavorPedaco').value = '';
+document.getElementById('newFlavorForma').value = '';
+renderPrices();
+initDraft();
+}
+function editPrice(sabor, opcao) {
+const novo = prompt(Novo valor para ${sabor} (${opcao}):, priceTable[sabor][opcao]);
+if (novo === null) return;
+const val = parseFloat(novo.replace(',', '.'));
+if (!isNaN(val) && val >= 0) {
+priceTable[sabor][opcao] = val;
+savePrices();
+renderPrices();
+initDraft();
+}
+}
+function renderPrices() {
+const list = document.getElementById('pricesList');
+list.innerHTML = Object.entries(priceTable).map(([sabor, vals]) => <div class="card"> <div style="font-weight:700;margin-bottom:8px">${sabor}</div> <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.86rem"> <span>Pedaço</span> <div><b>${brl(vals['Pedaço'])}</b> <button class="btn-sec" style="padding:3px 8px;margin-left:6px;font-size:0.75rem" onclick="editPrice('${sabor}','Pedaço')">Editar</button></div> </div> <div style="display:flex;justify-content:space-between;align-items:center;padding-top:5px;font-size:0.86rem"> <span>Forma Pequena</span> <div><b>${brl(vals['Forma Pequena'])}</b> <button class="btn-sec" style="padding:3px 8px;margin-left:6px;font-size:0.75rem" onclick="editPrice('${sabor}','Forma Pequena')">Editar</button></div> </div> </div>).join('');
+}
+function renderAll() {
+renderDashboard();
+renderOrdersList();
+renderIAMarcia();
+renderPrices();
+}
+initPeriodSelectors();
+initDraft();
+renderAll();
+initAuth();
